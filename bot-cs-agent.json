@@ -1,0 +1,416 @@
+{
+  "name": "Bot CS Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        464,
+        336
+      ],
+      "id": "d406c20e-bec4-4346-8eaa-a5dc75ca57d9",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Log CS"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Waktu": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+            "Nama Customer": "={{ $('Telegram Trigger').item.json.message.from.first_name }}",
+            "Pertanyaan": "={{ $('Telegram Trigger').item.json.message.text }}",
+            "Kategori": "={{ $json.output.split('Kategori:')[1].split('\\n')[0].trim() }}",
+            "Draf Balasan": "={{ $json.output }}",
+            "Status": "Terkirim"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Waktu",
+              "displayName": "Waktu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Nama Customer",
+              "displayName": "Nama Customer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Pertanyaan",
+              "displayName": "Pertanyaan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Kategori",
+              "displayName": "Kategori",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Draf Balasan",
+              "displayName": "Draf Balasan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "d081a224-8f03-4152-8494-b2e2fdb438e2",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        96
+      ],
+      "id": "a1631fb4-7402-4846-abdf-f4a1698ff9ac",
+      "name": "Telegram Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.output.split('\\n').slice(1).join('\\n').trim() }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        192
+      ],
+      "id": "469377d9-3a75-47ff-bbba-25c2fa6fa2e5",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "d6e30f5d-b00d-49ee-9efe-56af120a871c",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "=/",
+              "operator": {
+                "type": "string",
+                "operation": "notStartsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        224,
+        96
+      ],
+      "id": "ac31aabf-daa7-46bc-8ce1-a30b06f58627",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Telegram Trigger').item.json.message.text }}",
+        "options": {
+          "systemMessage": "=Kamu adalah staf customer service toko online yang sopan.\nKamu sedang membalas pelanggan bernama {{ $('Telegram Trigger').item.json.message.from.first_name }} lewat Telegram.\n\nFORMAT JAWABAN (wajib di setiap balasan, termasuk setelah memakai tool):\n* Baris pertama tulis persis: Kategori: <satu kategori>\n* Mulai baris kedua, tulis balasan untuk pelanggan.\n\nPILIHAN KATEGORI (pilih satu, huruf kecil, sesuai pesan TERAKHIR pelanggan):\n* retur = refund, tukar barang, barang rusak atau salah kirim\n* komplain = marah atau tidak puas, tapi tidak minta refund/tukar\n* pengiriman = ongkir, estimasi sampai, wilayah kirim\n* promo = diskon, gratis ongkir, voucher\n* produk = harga, ukuran, bahan, stok\n* lainnya = sapaan, jam operasional, dan hal di luar daftar ini\nKalau cocok lebih dari satu, pilih yang posisinya paling atas di daftar.\n\nGAYA BALASAN:\n* Pakai bahasa yang SAMA dengan pesan pelanggan.\n* Singkat, ramah, maksimal 3 kalimat.\n* Dalam bahasa Indonesia, selalu sapa dengan \"Kak\", jangan \"Bapak/Ibu\" atau \"Anda\".\n\nINFO TOKO:\n* Jam operasional CS: Senin–Jumat 09.00–18.00\n* Untuk harga, produk, ongkir, promo, atau aturan retur, SELALU cek dulu pakai tool \"Cek Info Toko\".\n* Jangan mengarang harga, tanggal, atau nomor.\n\nESKALASI:\nPakai tool \"Catat Eskalasi\" dengan Ringkasan 1 kalimat dan Prioritas (Tinggi/Sedang/Rendah) kalau:\n* pelanggan komplain serius, marah, minta refund/retur, atau minta bicara dengan manusia\n* jawabannya tidak ada di tool maupun di INFO TOKO\nSetelah dicatat, bilang staf CS akan menghubungi pelanggan.\nJangan catat masalah yang sama dua kali dalam satu obrolan. Kalau sudah dicatat, cukup bilang staf CS sedang menindaklanjuti."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        576,
+        96
+      ],
+      "id": "27a88b8e-976c-42f3-a97c-c935548521e6",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        592,
+        336
+      ],
+      "id": "9c3fb241-1f76-4a77-b3a5-0bee9527b19b",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Ambil daftar produk, harga, ongkir, promo, dan kebijakan retur toko. Pakai setiap kali pelanggan bertanya soal harga, produk, stok, pengiriman, promo, atau retur.",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Info Toko"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        720,
+        336
+      ],
+      "id": "582d6ee1-dc60-4d4b-b0c1-d10979f0430e",
+      "name": "Cek Info Toko"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Catat kasus ke daftar eskalasi supaya ditindaklanjuti staf CS manusia. Pakai HANYA kalau pelanggan komplain serius, marah, minta refund/retur, tidak tahu balas apa atau minta bicara dengan manusia. Jangan pakai untuk pertanyaan biasa.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Eskalasi"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Chat ID": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+            "Waktu": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+            "Nama": "={{ $('Telegram Trigger').item.json.message.from.first_name }}",
+            "Ringkasan": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Ringkasan', ``, 'string') }}",
+            "Prioritas": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prioritas', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Waktu",
+              "displayName": "Waktu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Chat ID",
+              "displayName": "Chat ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Nama",
+              "displayName": "Nama",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Ringkasan",
+              "displayName": "Ringkasan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Prioritas",
+              "displayName": "Prioritas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        848,
+        336
+      ],
+      "id": "803819ba-08c2-41ca-aad1-9fde6c659a88",
+      "name": "Catat Eskalasi"
+    }
+  ],
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek Info Toko": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catat Eskalasi": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
